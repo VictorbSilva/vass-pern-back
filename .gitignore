@@ -214,3 +214,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Porta local do IDE, muda a cada sessao.
+.mcp.json
