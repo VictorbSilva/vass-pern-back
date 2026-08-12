@@ -7,9 +7,15 @@ from vitrine.imagens import converter_para_webp
 class Categoria(models.Model):
     nome = models.CharField(max_length=200)
     descricao = models.TextField(blank=True, null=True)
+    imagem = models.ImageField(upload_to='categorias', null=True, blank=True)
 
     class Meta:
         ordering = ['nome']
+
+    def save(self, *args, **kwargs):
+        if self.imagem and not self.imagem._committed:
+            self.imagem = converter_para_webp(self.imagem)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.nome

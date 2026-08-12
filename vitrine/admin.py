@@ -4,7 +4,7 @@ from .models import Produto, Categoria
 
 @admin.register(Categoria)
 class CategoriaAdmin(ModelAdmin):
-    list_display = ('id', 'nome')
+    list_display = ('id', 'nome', 'imagem')
     search_fields = ('nome',)
 
 @admin.register(Produto)
