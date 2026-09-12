@@ -7,18 +7,18 @@ from vitrine.imagens import converter_para_webp
 class Categoria(models.Model):
     nome = models.CharField(max_length=200)
     descricao = models.TextField(blank=True, null=True)
-    imagem = models.ImageField(upload_to='categorias', null=True, blank=True)
+
+    # Sem `save()` proprio: o unico motivo dele existir era converter a imagem
+    # da categoria, e o card passou a usar icone. O `converter_para_webp` segue
+    # vivo — quem usa e o Produto, logo abaixo.
 
     class Meta:
         ordering = ['nome']
 
-    def save(self, *args, **kwargs):
-        if self.imagem and not self.imagem._committed:
-            self.imagem = converter_para_webp(self.imagem)
-        super().save(*args, **kwargs)
-
     def __str__(self):
         return self.nome
+
+
 class Produto(models.Model):
     nome = models.CharField(max_length=200)
     categoria = models.ForeignKey(Categoria, null=True, on_delete=models.PROTECT, related_name='produtos')
