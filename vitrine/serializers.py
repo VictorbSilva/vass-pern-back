@@ -4,11 +4,11 @@ from vitrine.models import Produto, Categoria
 class CategoriaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Categoria
-        fields = ['id', 'nome', 'descricao', 'imagem']
+        fields = ['id', 'nome', 'descricao']
 
 # Enxuto de proposito, para o aninhamento dentro do produto. Com o serializer
 # cheio, e sem paginacao (item #15), TODO produto do catalogo arrastaria junto a
-# descricao e a URL da imagem da categoria dele.
+# descricao da categoria dele.
 class CategoriaResumoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Categoria

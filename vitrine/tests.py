@@ -233,110 +233,19 @@ class BloqueioLoginAdminTest(TestCase):
         self.assertEqual(resposta.status_code, 429)
 
 
-# Diretorio proprio, e nao o MEDIA_TEMPORARIA: o tearDownClass do
-# ConversaoImagemTest apaga aquele com rmtree, e a ordem entre classes de teste
-# nao e garantida. Compartilhar deixaria esta suite dependente de quem roda antes.
-MEDIA_TEMPORARIA_CATEGORIA = tempfile.mkdtemp()
+class CategoriaAninhadaTest(TestCase):
+    """O que sobrou do pedido 12.1 depois que a foto saiu: o payload aninhado."""
 
-
-@override_settings(
-    MEDIA_ROOT=MEDIA_TEMPORARIA_CATEGORIA,
-    STORAGES={
-        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
-    },
-)
-class CategoriaImagemTest(TestCase):
-    """Pedido 12.1 do cliente: o card de categoria leva foto, e ela vem do banco."""
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(MEDIA_TEMPORARIA_CATEGORIA, ignore_errors=True)
-        super().tearDownClass()
-
-    def test_cria_categoria_com_imagem_convertida_para_webp(self):
-        categoria = Categoria.objects.create(
-            nome='vassouras',
-            imagem=criar_jpeg(800, 600),
-        )
-
-        self.assertTrue(categoria.imagem.name.endswith('.webp'))
-        with categoria.imagem.open('rb') as arquivo:
-            self.assertEqual(Image.open(arquivo).format, 'WEBP')
-
-    def test_guarda_a_imagem_em_pasta_separada_da_de_produtos(self):
-        categoria = Categoria.objects.create(
-            nome='escovas',
-            imagem=criar_jpeg(400, 300),
-        )
-
-        self.assertTrue(categoria.imagem.name.startswith('categorias/'))
-
-    def test_categoria_sem_imagem_salva_normalmente(self):
-        categoria = Categoria.objects.create(nome='baldes')
-
-        self.assertFalse(categoria.imagem)
-
-    def test_novo_save_nao_reconverte_imagem(self):
-        categoria = Categoria.objects.create(
-            nome='rodos',
-            imagem=criar_jpeg(800, 600),
-        )
-        nome_apos_primeiro_save = categoria.imagem.name
-
-        categoria.nome = 'rodos e afins'
-        categoria.save()
-
-        self.assertEqual(categoria.imagem.name, nome_apos_primeiro_save)
-
-    def test_remover_imagem_no_admin_salva_normalmente(self):
-        categoria = Categoria.objects.create(
-            nome='panos',
-            imagem=criar_jpeg(400, 300),
-        )
-
-        categoria.imagem = ''
-        categoria.save()
-
-        self.assertFalse(Categoria.objects.get(pk=categoria.pk).imagem)
-
-    def test_api_devolve_a_url_da_imagem(self):
-        Categoria.objects.create(nome='vassouras', imagem=criar_jpeg(400, 300))
-
-        item = self.client.get(reverse('categoria-list')).json()[0]
-
-        self.assertIn('imagem', item)
-        self.assertTrue(item['imagem'].endswith('.webp'))
-
-    def test_api_devolve_null_quando_a_categoria_nao_tem_imagem(self):
-        Categoria.objects.create(nome='baldes')
-
-        item = self.client.get(reverse('categoria-list')).json()[0]
-
-        self.assertIsNone(item['imagem'])
-
-    def test_admin_expoe_o_campo_imagem_no_formulario(self):
-        # E por este form que o cliente cadastra a foto. Sem o campo aqui, a
-        # coluna existe e ele nao tem como preencher.
-        from django.contrib.admin.sites import site
-
-        form = site._registry[Categoria].get_form(None)()
-
-        self.assertIn('imagem', form.fields)
-
-    def test_produto_nao_carrega_a_imagem_da_categoria(self):
-        # Sem paginacao (item #15), aninhar a categoria inteira faria TODO produto
-        # arrastar a URL da imagem dela. O aninhamento usa serializer enxuto.
-        categoria = Categoria.objects.create(
-            nome='vassouras',
-            imagem=criar_jpeg(400, 300),
-        )
+    def test_produto_nao_carrega_a_categoria_inteira(self):
+        # Sem paginacao (item #15), aninhar a categoria cheia faria TODO produto
+        # do catalogo arrastar tudo que ela tiver junto. O aninhamento usa
+        # serializer enxuto, e este teste e o que segura isso — a preocupacao
+        # sobrevive ao fim da coluna `imagem`, que a motivou.
+        categoria = Categoria.objects.create(nome='vassouras', descricao='cabo longo')
         Produto.objects.create(nome='vassoura piacava', categoria=categoria, preco=20)
 
         item = self.client.get(reverse('produto-list')).json()[0]
 
-        self.assertNotIn('imagem', item['categoria_resumo'])
-        self.assertEqual(
-            set(item['categoria_resumo'].keys()),
-            {'id', 'nome'},
-        )
+        self.assertEqual(set(item['categoria_resumo'].keys()), {'id', 'nome'})
+        self.assertNotIn('descricao', item['categoria_resumo'])
+
